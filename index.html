@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UPS Calculator & Packaging Cost Wizard</title>
+    <!-- Google Fonts: Outfit & Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- CSS Style Sheets -->
+    <link rel="stylesheet" href="styles.css">
+    <!-- ChartJS & Lucide Icons CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+</head>
+<body>
+    <div class="app-wizard-wrapper">
+        <!-- STEP 1: Welcome Screen -->
+        <!-- Reverse Engineering Calculator -->
+        <section id="step-5" class="wizard-step">
+            <div class="wizard-card large fade-in">
+                <div class="wizard-header">
+                    <h2>Reverse Price Calculator</h2>
+                    <p>Enter target selling price and known cost to compute the missing material price.</p>
+                </div>
+                <div class="wizard-body">
+                    <div class="grid-2 mb-20">
+                        <div class="input-group">
+                            <label for="target-sp">Target Selling Price (₹)</label>
+                            <input type="number" id="target-sp" placeholder="e.g. 200" step="0.01" min="0" />
+                        </div>
+                        <div class="input-group">
+                            <label for="known-paper-price">Known Paper Price (₹/kg) (optional)</label>
+                            <input type="number" id="known-paper-price" placeholder="Leave blank if unknown" step="0.01" min="0" />
+                        </div>
+                    </div>
+                    <div class="grid-2 mb-20">
+                        <div class="input-group">
+                            <label for="known-coat-price">Known Coating Price (₹/kg) (optional)</label>
+                            <input type="number" id="known-coat-price" placeholder="Leave blank if unknown" step="0.01" min="0" />
+                        </div>
+                        <div class="input-group">
+                            <label for="calc-result">Calculated Price (₹/kg)</label>
+                            <input type="text" id="calc-result" readonly />
+                        </div>
+                    </div>
+                    <div class="action-row">
+                        <button type="button" id="btn-reverse-calc" class="btn btn-primary btn-glow">Calculate</button>
+                        <button type="button" id="btn-reverse-back" class="btn btn-secondary btn-glow" onclick="goToStep(4)">Back to Dashboard</button>
+                    </div>
+                    <div id="reverse-breakdown" class="mb-20"></div>
+                </div>
+            </div>
+        </section>
+        <section id="step-1" class="wizard-step active">
+            <div class="wizard-card text-center fade-in">
+                <div class="brand-badge"><i data-lucide="package"></i> SheetDash</div>
+                <h1 class="welcome-title">UPS Calculator</h1>
+                <p class="welcome-desc">Calculate yields, optimize board sizes, simulate overheads, and build pricing dashboards for paperboard packaging.</p>
+                
+                <!-- Google Sheet Sync Box -->
+                <div class="sync-box mb-24">
+                    <div class="sync-box-header">
+                        <i data-lucide="refresh-cw" class="spin-icon"></i>
+                        <span>Sync from Google Sheet</span>
+                    </div>
+                    <div class="url-input-container mt-10">
+                        <input type="text" id="sheet-url" placeholder="Paste Google Sheet URL..." value="https://docs.google.com/spreadsheets/d/1BhI5oGH3swlDa7SH-mhG0WNu7MRjInUGXu35ACAjZb8/edit?usp=sharing">
+                        <button id="btn-sync" class="btn btn-secondary btn-icon" title="Sync values from Sheet">
+                            <i data-lucide="download"></i>
+                        </button>
+                    </div>
+                    <p class="input-hint text-left mt-6">Share Google Sheet as "Anyone with link can view".</p>
+                    <div id="sync-feedback" class="sync-feedback mt-8" style="display: none;"></div>
+                </div>
+
+                <div class="action-row">
+                    <button id="btn-start" class="btn btn-primary btn-large btn-glow w-100">
+                        <span>Start Calculation</span>
+                        <i data-lucide="arrow-right"></i>
+                    </button>
+                </div>
+
+                <div class="theme-wrapper">
+                    <button class="theme-btn" onclick="toggleAppTheme()">
+                        <i data-lucide="sun" class="sun-icon"></i>
+                        <i data-lucide="moon" class="moon-icon"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- STEP 2: Article Configuration Screen -->
+        <section id="step-2" class="wizard-step">
+            <div class="wizard-card fade-in">
+                <div class="wizard-header">
+                    <div class="step-indicator">Step 1 of 2</div>
+                    <h2>Article Specifications</h2>
+                    <p>Enter the flat open dimensions and material weight of the box layout.</p>
+                </div>
+                
+                <div class="wizard-body">
+                    <div class="form-section-title">ARTICLE SIZE</div>
+                    <div class="grid-2 mb-20">
+                        <div class="input-group">
+                            <label for="box-x">X Axis Width (mm)</label>
+                            <input type="number" id="box-x" value="320" min="1" placeholder="e.g. 320">
+                        </div>
+                        <div class="input-group">
+                            <label for="box-y">Y Axis Height (mm)</label>
+                            <input type="number" id="box-y" value="260" min="1" placeholder="e.g. 260">
+                        </div>
+                    </div>
+                    
+                    <div class="input-group mb-24">
+                        <label for="gsm">GSM of the Paper Needed</label>
+                        <input type="number" id="gsm" value="270" min="1" placeholder="e.g. 270">
+                    </div>
+                </div>
+
+                <div class="wizard-footer">
+                    <button class="btn btn-secondary" onclick="goToStep(1)">
+                        <i data-lucide="arrow-left"></i> Back
+                    </button>
+                    <button id="btn-done" class="btn btn-primary">
+                        <span>Done / Next</span> <i data-lucide="arrow-right"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- STEP 3: Configure Options Screen -->
+        <section id="step-3" class="wizard-step">
+            <div class="wizard-card large fade-in">
+                <div class="wizard-header">
+                    <div class="step-indicator">Step 2 of 2</div>
+                    <h2>Configuration & Costing Index</h2>
+                    <p>Set board size, coating density, raw materials index, and overhead multipliers.</p>
+                </div>
+
+                <div class="wizard-body scrollable">
+                    <!-- Board Selector Section -->
+                    <div class="config-block mb-24">
+                        <label class="form-section-title d-flex justify-between align-center">
+                            <span>Paper Board Dimensions</span>
+                            <span class="badge badge-sm" id="yield-summary">Yield: 6 UPS</span>
+                        </label>
+                        <div class="input-group">
+                            <select id="board-size-select" class="form-select">
+                                <option value="smart" selected>Smart Suggestion (Evaluating...)</option>
+                                <option value="1016x762">762 mm x 1016 mm (Standard)</option>
+                                <option value="762x508">508 mm x 762 mm (Standard)</option>
+                                <option value="594x420">420 mm x 594 mm (Standard)</option>
+                                <option value="841x594">594 mm x 841 mm (Standard)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Coating GSM Range -->
+                    <div class="config-block mb-24">
+                        <div class="form-section-title">Coating Density</div>
+                        <div class="input-group">
+                            <div class="slider-header">
+                                <label for="coat-gsm">GSM Value</label>
+                                <span id="val-coat-gsm" class="slider-val">6 gsm</span>
+                            </div>
+                            <input type="range" id="coat-gsm" min="0" max="60" value="6" step="1" class="slider-control">
+                        </div>
+                    </div>
+
+                    <!-- Pricing Index Feed -->
+                    <div class="config-block mb-24">
+                        <div class="form-section-title">Pricing Index Feed (₹)</div>
+                        <div class="grid-2">
+                            <div class="input-group">
+                                <label for="paper-price">Paper Board Price / kg</label>
+                                <input type="number" id="paper-price" value="55" step="0.5" min="0">
+                            </div>
+                            <div class="input-group">
+                                <label for="coat-price">Coating Solution / kg</label>
+                                <input type="number" id="coat-price" value="180" min="0">
+                            </div>
+                            <div class="input-group">
+                                <label for="punch-cost">Punching Cost / 1000 sheets</label>
+                                <input type="number" id="punch-cost" value="400" min="0">
+                            </div>
+                            <div class="input-group">
+                                <label for="print-cost">Printing Cost / 1000 sheets</label>
+                                <input type="number" id="print-cost" value="1250" min="0">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Overhead Sliders (0 - 100) -->
+                    <div class="config-block mb-24">
+                        <div class="form-section-title">Overhead Margins (0 - 100%)</div>
+                        <div class="grid-2 gap-20">
+                            <div class="input-group">
+                                <div class="slider-header">
+                                    <label for="margin-opex">OPEX %</label>
+                                    <span id="val-opex" class="slider-val">12.5%</span>
+                                </div>
+                                <input type="range" id="margin-opex" min="0" max="100" value="12.5" step="0.5" class="slider-control">
+                            </div>
+                            <div class="input-group">
+                                <div class="slider-header">
+                                    <label for="margin-capex">CAPEX %</label>
+                                    <span id="val-capex" class="slider-val">12.5%</span>
+                                </div>
+                                <input type="range" id="margin-capex" min="0" max="100" value="12.5" step="0.5" class="slider-control">
+                            </div>
+                            <div class="input-group">
+                                <div class="slider-header">
+                                    <label for="margin-waste">Misc & Wastage %</label>
+                                    <span id="val-waste" class="slider-val">5%</span>
+                                </div>
+                                <input type="range" id="margin-waste" min="0" max="100" value="5" step="0.5" class="slider-control">
+                            </div>
+                            <div class="input-group">
+                                <div class="slider-header">
+                                    <label for="margin-surch">Surcharge Buffer %</label>
+                                    <span id="val-surch" class="slider-val">10%</span>
+                                </div>
+                                <input type="range" id="margin-surch" min="0" max="100" value="10" step="0.5" class="slider-control">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Target profit margin (0 - 300) -->
+                    <div class="config-block">
+                        <div class="form-section-title">Pricing & Markup (0 - 300%)</div>
+                        <div class="input-group">
+                            <div class="slider-header">
+                                <label for="markup-slider">Target Profit Margin</label>
+                                <span id="markup-val" class="slider-val text-primary font-bold">25%</span>
+                            </div>
+                            <input type="range" id="markup-slider" min="0" max="300" value="25" step="1" class="slider-control">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="wizard-footer">
+                    <button class="btn btn-secondary" onclick="goToStep(2)">
+                        <i data-lucide="arrow-left"></i> Back
+                    </button>
+                    <button id="btn-configure-save" class="btn btn-primary btn-glow">
+                        <i data-lucide="save"></i> <span>Configure & Save</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- STEP 4: Calculated Dashboard -->
+        <section id="step-4" class="wizard-step full-workspace-step">
+            <div class="app-container">
+                <!-- Sidebar / Navigation Menu -->
+                <aside class="dashboard-sidebar">
+                    <div class="sidebar-brand">
+                        <div class="logo-icon"><i data-lucide="package"></i></div>
+                        <h2>Sheet<span>Dash</span></h2>
+                    </div>
+                    <div class="sidebar-menu-list">
+                        <button class="sidebar-menu-btn active" onclick="goToStep(4)">
+                            <i data-lucide="layout-dashboard"></i> <span>Cost Dashboard</span>
+                        </button>
+                        <button class="sidebar-menu-btn" onclick="goToStep(2)">
+                            <i data-lucide="sliders"></i> <span>Edit Dimensions</span>
+                        </button>
+                        <button class="sidebar-menu-btn" onclick="goToStep(3)">
+                            <i data-lucide="calculator"></i> <span>Adjust Costs</span>
+                        </button>
+                        <button class="sidebar-menu-btn" onclick="goToStep(5)">
+                            <i data-lucide="calculator"></i> <span>Reverse Calculator</span>
+                        </button>
+                        <button class="sidebar-menu-btn" onclick="goToStep(1)">
+                            <i data-lucide="home"></i> <span>Home / Exit</span>
+                        </button>
+                    </div>
+                    <div class="sidebar-footer">
+                        <button id="dashboard-theme-toggle" class="btn btn-icon-text" onclick="toggleAppTheme()">
+                            <i data-lucide="sun" class="sun-icon"></i>
+                            <i data-lucide="moon" class="moon-icon"></i>
+                            <span class="theme-text">Light Mode</span>
+                        </button>
+                    </div>
+                </aside>
+
+                <!-- Workspace -->
+                <main class="workspace">
+                    <header class="top-bar">
+                        <div class="sheet-info">
+                            <div class="badge"><i data-lucide="check-circle-2"></i> Calculated Live</div>
+                            <h1 id="dashboard-title">COATED PAPER PUNCHING BOARD BOX</h1>
+                        </div>
+                        <div class="actions-group">
+                            <button id="btn-export-pdf" class="btn btn-primary btn-icon-text">
+                                <i data-lucide="printer"></i>
+                                <span>Export PDF</span>
+                            </button>
+                        </div>
+                    </header>
+
+                    <div class="workspace-content">
+                        <!-- Key metrics (CP, Suggested SP) -->
+                        <section class="metrics-grid wizard-metrics">
+                            <!-- Calculated CP -->
+                            <div class="metric-card gradient-border">
+                                <div class="card-glow"></div>
+                                <div class="metric-header">
+                                    <span class="metric-label">Calculated Cost Price (CP)</span>
+                                    <div class="metric-icon c-primary"><i data-lucide="wallet"></i></div>
+                                </div>
+                                <div class="metric-value">₹<span id="metric-total-cost">0.00</span></div>
+                                <div class="metric-footer">
+                                    Per single finished box (UP)
+                                </div>
+                            </div>
+
+                            <!-- Suggested SP -->
+                            <div class="metric-card gradient-border">
+                                <div class="card-glow"></div>
+                                <div class="metric-header">
+                                    <span class="metric-label">Suggested Selling Price (SP)</span>
+                                    <div class="metric-icon c-success"><i data-lucide="tag"></i></div>
+                                </div>
+                                <div class="metric-value">₹<span id="metric-sale-price">0.00</span></div>
+                                <div class="metric-footer success" id="metric-profit-est">
+                                    Markup: +₹0.00 (25%)
+                                </div>
+                            </div>
+
+                            <!-- UPS Yield -->
+                            <div class="metric-card gradient-border">
+                                <div class="card-glow"></div>
+                                <div class="metric-header">
+                                    <span class="metric-label">Number of UPs per Sheet</span>
+                                    <div class="metric-icon c-warning"><i data-lucide="grid"></i></div>
+                                </div>
+                                <div class="metric-value"><span id="metric-ups">6</span> <span style="font-size: 16px; font-weight: 500; color: var(--text-secondary);">UPS</span></div>
+                                <div class="metric-footer" id="metric-ups-layout">
+                                    Size: 762mm x 1016mm
+                                </div>
+                            </div>
+
+                            <!-- Area efficiency -->
+                            <div class="metric-card gradient-border">
+                                <div class="card-glow"></div>
+                                <div class="metric-header">
+                                    <span class="metric-label">Paper Utilization</span>
+                                    <div class="metric-icon c-info"><i data-lucide="percent"></i></div>
+                                </div>
+                                <div class="metric-value"><span id="metric-efficiency">0.0</span>%</div>
+                                <div class="metric-footer" id="metric-efficiency-text">
+                                    Net sheet area utilized
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- Charts row -->
+                        <section class="visuals-grid">
+                            <!-- Doughnut chart -->
+                            <div class="dashboard-card chart-container-card">
+                                <div class="card-header">
+                                    <div>
+                                        <h2 class="card-title">Price Breakup</h2>
+                                        <p class="card-subtitle">Contribution to total unit cost price (CP)</p>
+                                    </div>
+                                    <div class="card-action"><i data-lucide="pie-chart" class="dim"></i></div>
+                                </div>
+                                <div class="chart-wrapper">
+                                    <canvas id="doughnut-chart"></canvas>
+                                </div>
+                            </div>
+
+                            <!-- Bar chart -->
+                            <div class="dashboard-card chart-container-card">
+                                <div class="card-header">
+                                    <div>
+                                        <h2 class="card-title">Cost Component Analysis</h2>
+                                        <p class="card-subtitle">Comparative value breakdown</p>
+                                    </div>
+                                    <div class="card-action"><i data-lucide="bar-chart-3" class="dim"></i></div>
+                                </div>
+                                <div class="chart-wrapper">
+                                    <canvas id="bar-chart"></canvas>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- Engineering Calculations -->
+                        <section class="data-table-section">
+                            <div class="dashboard-card full-width">
+                                <div class="card-header border-bottom">
+                                    <div>
+                                        <h2 class="card-title">Engineering Calculations</h2>
+                                        <p class="card-subtitle">Detailed mathematical derivation of individual base components.</p>
+                                    </div>
+                                    <div class="badge"><i data-lucide="calculator"></i> Verification Logs</div>
+                                </div>
+                                <div class="table-responsive">
+                                    <table class="data-table formula-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Component</th>
+                                                <th>Formula / Logic Path</th>
+                                                <th style="text-align: right; width: 180px;">Intermediate Factor</th>
+                                                <th style="text-align: right; width: 180px;">Unit Cost</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <!-- Paper Board -->
+                                            <tr>
+                                                <td><strong>Paper Board</strong></td>
+                                                <td>Weight = (<span id="table-sheet-area">0.774</span>m² × <span id="table-gsm">270</span> GSM) / <span id="table-ups-val">6</span> UPS = <span id="table-weight-up">34.84</span>g</td>
+                                                <td style="text-align: right;"><span id="table-weight-up-txt">34.84</span> g per box</td>
+                                                <td style="text-align: right; font-weight: 700; color: var(--color-primary);" id="table-cost-board">₹1.920</td>
+                                            </tr>
+                                            <!-- Coating -->
+                                            <tr>
+                                                <td><strong>Coating</strong></td>
+                                                <td>Wet Wt = (<span id="table-sheet-area-2">0.774</span>m² × <span id="table-coat-gsm">6</span> GSM) / 22% solids = <span id="table-wet-wt">21.11</span>g. Overheads applied.</td>
+                                                <td style="text-align: right;">₹<span id="table-sheet-coat-cost">3.09</span> per board</td>
+                                                <td style="text-align: right; font-weight: 700; color: var(--color-primary);" id="table-cost-coating">₹0.515</td>
+                                            </tr>
+                                            <!-- Punching -->
+                                            <tr>
+                                                <td><strong>Punching Process</strong></td>
+                                                <td>Cost per 1000 sheets (<span id="table-punch-cost">₹400</span>) / (<span id="table-ups-val-2">6</span> UPS × 1000)</td>
+                                                <td style="text-align: right;"><span id="table-punch-yield">6000</span> yield / k</td>
+                                                <td style="text-align: right; font-weight: 700; color: var(--color-primary);" id="table-cost-punching">₹0.070</td>
+                                            </tr>
+                                            <!-- Printing -->
+                                            <tr>
+                                                <td><strong>Printing Process</strong></td>
+                                                <td>Cost per 1000 sheets (<span id="table-print-cost">₹1250</span>) / (<span id="table-ups-val-3">6</span> UPS × 1000)</td>
+                                                <td style="text-align: right;"><span id="table-print-yield">6000</span> yield / k</td>
+                                                <td style="text-align: right; font-weight: 700; color: var(--color-primary);" id="table-cost-printing">₹0.210</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- Wastages and Efficiencies (Bottom Details Card) -->
+                        <section class="wastages-section">
+                            <div class="dashboard-card full-width">
+                                <div class="card-header border-bottom">
+                                    <div>
+                                        <h2 class="card-title">Wastages & Efficiency Breakdown</h2>
+                                        <p class="card-subtitle">Quantified metrics detailing unused paper board material and overhead losses.</p>
+                                    </div>
+                                    <div class="badge badge-warning"><i data-lucide="trash-2"></i> Loss Analysis</div>
+                                </div>
+                                <div class="wastage-grid-details">
+                                    <!-- Detail item 1: Area waste % -->
+                                    <div class="waste-detail-card">
+                                        <span class="label">Area Wasted (%)</span>
+                                        <span class="value text-rose"><span id="waste-area-pct">35.5</span>%</span>
+                                        <p class="desc">Board area unused by layout nesting.</p>
+                                    </div>
+                                    <!-- Detail item 2: Board weight waste -->
+                                    <div class="waste-detail-card">
+                                        <span class="label">Paper Weight Wasted</span>
+                                        <span class="value text-rose"><span id="waste-board-wt">74.2</span>g <span style="font-size: 13px; font-weight: 500; color: var(--text-muted);">/ board</span></span>
+                                        <p class="desc">Unused paper scrap per printed board sheet.</p>
+                                    </div>
+                                    <!-- Detail item 3: Financial waste per box -->
+                                    <div class="waste-detail-card">
+                                        <span class="label">Wastage Cost per Box</span>
+                                        <span class="value">₹<span id="waste-cost-box">0.681</span></span>
+                                        <p class="desc">Direct paper waste cost mapped per finished box.</p>
+                                    </div>
+                                    <!-- Detail item 4: Overhead Markup Cost -->
+                                    <div class="waste-detail-card">
+                                        <span class="label">Overhead Loading Burden</span>
+                                        <span class="value">₹<span id="burden-loading-cost">0.143</span></span>
+                                        <p class="desc">Cumulative loading applied to coating (OPEX, CAPEX, etc).</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                </main>
+            </div>
+        </section>
+    </div>
+
+    <!-- JS Scripts -->
+    <script src="app.js?v=1.2.3"></script>
+    <script src="charts.js?v=1.2.3"></script>
+</body>
+</html>
